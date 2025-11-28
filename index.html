@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VocabTinder</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { background-color: #f0f2f5; -webkit-tap-highlight-color: transparent; touch-action: pan-y; overflow: hidden; }
+        
+        /* 3D Flip Effects */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // ==========================================
+        // AYARLAR: LİNKİNİZ GÖMÜLÜ
+        // ==========================================
+        const FIXED_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT6GRaPFKkvFuSq34PVJ2udUnrP3PuJ-aTm-gJDhLvC2jz31uz7V09TJOZaH8Bm3cNQ_6RARPjv_TWC/pub?gid=0&single=true&output=csv";
+        // ==========================================
+
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        // --- ICON SET (INLINE SVG - Hata Çözümü İçin) ---
+        const IconBase = ({ children, size = 24, className = "", ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>
+        );
+
+        const BookOpen = (p) => (<IconBase {...p}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></IconBase>);
+        const Database = (p) => (<IconBase {...p}><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></IconBase>);
+        const Settings = (p) => (<IconBase {...p}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></IconBase>);
+        const RefreshCw = (p) => (<IconBase {...p}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></IconBase>);
+        const Check = (p) => (<IconBase {...p}><polyline points="20 6 9 17 4 12"></polyline></IconBase>);
+        const X = (p) => (<IconBase {...p}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconBase>);
+        const RotateCcw = (p) => (<IconBase {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></IconBase>);
+        const Search = (p) => (<IconBase {...p}><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></IconBase>);
+        const GraduationCap = (p) => (<IconBase {...p}><path d="M22 10v6M2 10l10-5 10 5-10 5-10-5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></IconBase>);
+        const Tag = (p) => (<IconBase {...p}><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></IconBase>);
+
+        // --- CSV Parser ---
+        const parseCSVLine = (text) => {
+            const re_value = /(?!\s*$)\s*(?:'([^']*)'|"([^"]*)"|([^,'"]*))\s*(?:,|$)/g;
+            const a = [];
+            text.replace(re_value, (m0, m1, m2, m3) => {
+                if (m1 !== undefined) a.push(m1.replace(/''/g, "'"));
+                else if (m2 !== undefined) a.push(m2.replace(/""/g, '"'));
+                else if (m3 !== undefined) a.push(m3);
+                return '';
+            });
+            if (/,\s*$/.test(text)) a.push('');
+            return a;
+        };
+
+        const parseCSV = (text) => {
+            const lines = text.split('\n').filter(l => l.trim() !== '');
+            if (lines.length === 0) return [];
+
+            const allWords = [];
+            const headerCols = parseCSVLine(lines[0]);
+            const groupNames = {};
+
+            for (let i = 0; i < headerCols.length; i += 3) {
+                const groupNum = Math.floor(i / 3) + 1;
+                const rawName = headerCols[i]?.trim();
+                groupNames[groupNum] = rawName ? rawName : `Liste ${groupNum}`;
+            }
+
+            lines.slice(1).forEach((line, index) => {
+                const cols = parseCSVLine(line);
+                for (let i = 0; i < cols.length; i += 3) {
+                    const word = cols[i]?.trim();
+                    const meaning = cols[i + 1]?.trim();
+                    const groupNum = Math.floor(i / 3) + 1;
+                    if (word && meaning) {
+                        allWords.push({
+                            id: `${index}-${i}`,
+                            word: word,
+                            meaning: meaning,
+                            category: groupNames[groupNum] || `Liste ${groupNum}`
+                        });
+                    }
+                }
+            });
+            return allWords;
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('flashcard');
+            const [sheetUrl, setSheetUrl] = useState(FIXED_SHEET_URL);
+            const [allWords, setAllWords] = useState([]);
+            const [activeCategory, setActiveCategory] = useState('Tümü');
+            const [loading, setLoading] = useState(false);
+            
+            // Stack Logic
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false); // Sadece en üstteki kart için
+            const [swipeDirection, setSwipeDirection] = useState(null); // 'left' or 'right'
+
+            const [searchTerm, setSearchTerm] = useState('');
+
+            // Kategoriler
+            const categories = useMemo(() => {
+                const cats = new Set(allWords.map(w => w.category));
+                return ['Tümü', ...Array.from(cats)];
+            }, [allWords]);
+
+            // Aktif Liste
+            const activeWords = useMemo(() => {
+                let list = allWords;
+                if (activeCategory !== 'Tümü') {
+                    list = allWords.filter(w => w.category === activeCategory);
+                }
+                return list;
+            }, [allWords, activeCategory]);
+
+            // Kategori değişince başa sar
+            useEffect(() => {
+                setCurrentIndex(0);
+                setIsFlipped(false);
+                setSwipeDirection(null);
+            }, [activeCategory]);
+
+            // İlk Yükleme
+            useEffect(() => {
+                let targetUrl = FIXED_SHEET_URL || localStorage.getItem('vocab_sheet_url') || '';
+                setSheetUrl(targetUrl);
+                if (targetUrl) fetchData(targetUrl);
+                else {
+                     // Demo data
+                     setAllWords([
+                        {id:1, word:"Swipe Right", meaning:"Sağa Kaydır (Biliyorum)", category:"Demo"},
+                        {id:2, word:"Swipe Left", meaning:"Sola Kaydır (Tekrar)", category:"Demo"},
+                        {id:3, word:"Tap", meaning:"Dokun (Çevir)", category:"Demo"}
+                     ]);
+                }
+            }, []);
+
+            const fetchData = async (url) => {
+                setLoading(true);
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error('Hata');
+                    const text = await response.text();
+                    const parsedData = parseCSV(text);
+                    setAllWords(parsedData.sort(() => Math.random() - 0.5));
+                    if(!FIXED_SHEET_URL) localStorage.setItem('vocab_sheet_url', url);
+                    setActiveCategory('Tümü');
+                } catch (err) {
+                    console.error(err);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            // --- TINDER CARD LOGIC ---
+            
+            const handleSwipe = (direction) => {
+                setSwipeDirection(direction); // Animasyonu tetikler
+                
+                // 300ms sonra kartı değiştir ve animasyonu sıfırla
+                setTimeout(() => {
+                    setCurrentIndex(prev => (prev + 1) % activeWords.length);
+                    setIsFlipped(false);
+                    setSwipeDirection(null);
+                }, 300);
+            };
+
+            const undoSwipe = () => {
+                setCurrentIndex(prev => (prev - 1 + activeWords.length) % activeWords.length);
+                setIsFlipped(false);
+                setSwipeDirection(null);
+            };
+
+            // --- COMPONENTS ---
+
+            const CategorySelector = () => (
+                <div className="w-full overflow-x-auto hide-scrollbar py-2 px-4 flex gap-2 bg-gray-50 border-b border-gray-200 shrink-0">
+                    {categories.map(cat => (
+                        <button key={cat} onClick={() => setActiveCategory(cat)}
+                            className={`whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-bold transition-all ${activeCategory === cat ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-gray-500 border border-gray-200'}`}>
+                            {cat}
+                        </button>
+                    ))}
+                </div>
+            );
+
+            // Draggable Card Component
+            const DraggableCard = ({ word, index, isTop }) => {
+                const cardRef = useRef(null);
+                const [position, setPosition] = useState({ x: 0, y: 0 });
+                const [isDragging, setIsDragging] = useState(false);
+                const [rotation, setRotation] = useState(0);
+
+                // Mouse/Touch start
+                const handleStart = (clientX) => {
+                    if (!isTop) return;
+                    setIsDragging(true);
+                    cardRef.current.startX = clientX;
+                };
+
+                const handleMove = (clientX) => {
+                    if (!isTop || !isDragging) return;
+                    const deltaX = clientX - cardRef.current.startX;
+                    setPosition({ x: deltaX, y: 0 });
+                    setRotation(deltaX * 0.05); // Hafif döndürme efekti
+                };
+
+                const handleEnd = () => {
+                    if (!isTop || !isDragging) return;
+                    setIsDragging(false);
+                    
+                    const threshold = 100; // Ne kadar kaydırınca fırlasın?
+                    
+                    if (position.x > threshold) {
+                        handleSwipe('right');
+                    } else if (position.x < -threshold) {
+                        handleSwipe('left');
+                    } else {
+                        // Geri yaylanma (Spring back)
+                        setPosition({ x: 0, y: 0 });
+                        setRotation(0);
+                    }
+                };
+
+                // Eğer dışarıdan (butondan) swipe tetiklendiyse
+                useEffect(() => {
+                    if (!isTop) return;
+                    if (swipeDirection === 'right') {
+                        setPosition({ x: 500, y: 0 }); 
+                        setRotation(20);
+                    } else if (swipeDirection === 'left') {
+                        setPosition({ x: -500, y: 0 });
+                        setRotation(-20);
+                    } else if (swipeDirection === null && !isDragging) {
+                         // Reset when new card comes in
+                        setPosition({ x: 0, y: 0 });
+                        setRotation(0);
+                    }
+                }, [swipeDirection, isTop]);
+
+                // Kart Stili
+                const style = {
+                    transform: isTop 
+                        ? `translateX(${position.x}px) rotate(${rotation}deg)` 
+                        : `scale(0.95) translateY(10px)`,
+                    opacity: isTop ? 1 : 0.6,
+                    zIndex: isTop ? 20 : 10,
+                    transition: isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s',
+                    cursor: isTop ? 'grab' : 'default',
+                    pointerEvents: isTop ? 'auto' : 'none'
+                };
+
+                // Arka plan rengi (Sağa/Sola çekerken ipucu rengi)
+                let overlayColor = null;
+                if (isTop && position.x > 50) overlayColor = "bg-green-500";
+                if (isTop && position.x < -50) overlayColor = "bg-red-500";
+
+                return (
+                    <div 
+                        ref={cardRef}
+                        className={`absolute w-full h-full rounded-3xl bg-white shadow-2xl border border-gray-100 perspective-1000 ${isTop ? 'touch-none' : ''}`}
+                        style={style}
+                        onMouseDown={(e) => handleStart(e.clientX)}
+                        onMouseMove={(e) => handleMove(e.clientX)}
+                        onMouseUp={handleEnd}
+                        onMouseLeave={handleEnd}
+                        onTouchStart={(e) => handleStart(e.touches[0].clientX)}
+                        onTouchMove={(e) => handleMove(e.touches[0].clientX)}
+                        onTouchEnd={handleEnd}
+                        onClick={() => isTop && Math.abs(position.x) < 10 && setIsFlipped(!isFlipped)}
+                    >
+                        {/* Overlay Color for Swipe Hint */}
+                        {overlayColor && (
+                            <div className={`absolute inset-0 ${overlayColor} opacity-10 rounded-3xl z-30 transition-opacity duration-200 pointer-events-none`}></div>
+                        )}
+
+                        <div className={`relative w-full h-full duration-500 transform-style-3d ${isTop && isFlipped ? 'rotate-y-180' : ''}`}>
+                            
+                            {/* ÖN YÜZ */}
+                            <div className="absolute inset-0 w-full h-full bg-white rounded-3xl flex flex-col items-center justify-center p-6 backface-hidden">
+                                <span className="absolute top-6 px-4 py-1.5 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-bold tracking-wider flex items-center gap-1">
+                                    <Tag size={12}/> {word.category}
+                                </span>
+                                <h1 className="text-4xl font-black text-gray-800 text-center select-none leading-tight">{word.word}</h1>
+                                
+                                <div className="absolute bottom-8 w-full px-10 flex justify-between items-center opacity-30 pointer-events-none">
+                                    <X className="text-red-500" size={32}/>
+                                    <span className="text-xs text-gray-400 font-bold">DOKUN</span>
+                                    <Check className="text-green-500" size={32}/>
+                                </div>
+                            </div>
+
+                            {/* ARKA YÜZ */}
+                            <div className="absolute inset-0 w-full h-full bg-indigo-600 rounded-3xl flex flex-col items-center justify-center p-6 backface-hidden rotate-y-180 text-white">
+                                <span className="absolute top-6 px-3 py-1 border border-indigo-400 rounded-full text-[10px] tracking-widest font-bold opacity-70">
+                                    ANLAMI
+                                </span>
+                                <h2 className="text-3xl font-bold text-center select-none leading-relaxed">{word.meaning}</h2>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const StackView = () => {
+                if (activeWords.length === 0) return <div className="flex-1 flex items-center justify-center text-gray-400">Kelime bulunamadı.</div>;
+
+                const topCard = activeWords[currentIndex];
+                const nextIndex = (currentIndex + 1) % activeWords.length;
+                const nextCard = activeWords[nextIndex];
+
+                return (
+                    <div className="flex-1 flex flex-col relative w-full max-w-md mx-auto overflow-hidden">
+                        <CategorySelector />
+                        
+                        {/* Progress Bar */}
+                        <div className="px-6 mt-4 mb-2">
+                             <div className="flex justify-between text-[10px] font-bold text-gray-400 mb-1">
+                                <span>İlerleme</span>
+                                <span>{currentIndex + 1} / {activeWords.length}</span>
+                             </div>
+                             <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                 <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${((currentIndex + 1) / activeWords.length) * 100}%` }}></div>
+                             </div>
+                        </div>
+
+                        {/* STACK AREA */}
+                        <div className="flex-1 relative flex items-center justify-center p-4">
+                            <div className="relative w-full h-full max-h-[500px] max-w-[360px]">
+                                {/* Bottom Card (Next) */}
+                                {activeWords.length > 1 && (
+                                    <DraggableCard 
+                                        key={nextCard.id + '-bottom'} 
+                                        word={nextCard} 
+                                        index={nextIndex} 
+                                        isTop={false} 
+                                    />
+                                )}
+                                
+                                {/* Top Card (Active) */}
+                                <DraggableCard 
+                                    key={topCard.id + '-top'} 
+                                    word={topCard} 
+                                    index={currentIndex} 
+                                    isTop={true} 
+                                />
+                            </div>
+                        </div>
+
+                        {/* CONTROLS */}
+                        <div className="px-8 pb-8 pt-2 flex items-center justify-center gap-6">
+                            <button onClick={() => handleSwipe('left')} className="w-14 h-14 rounded-full bg-white text-red-500 shadow-lg border border-gray-100 flex items-center justify-center active:scale-90 transition-transform">
+                                <X size={28} strokeWidth={3} />
+                            </button>
+                            
+                            <button onClick={undoSwipe} className="w-10 h-10 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center active:scale-90 transition-transform">
+                                <RotateCcw size={20} />
+                            </button>
+
+                            <button onClick={() => handleSwipe('right')} className="w-14 h-14 rounded-full bg-white text-green-500 shadow-lg border border-gray-100 flex items-center justify-center active:scale-90 transition-transform">
+                                <Check size={28} strokeWidth={3} />
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+
+            const ListView = () => {
+                const filtered = activeWords.filter(w => w.word.toLowerCase().includes(searchTerm.toLowerCase()) || w.meaning.toLowerCase().includes(searchTerm.toLowerCase()));
+                return (
+                    <div className="flex-1 flex flex-col max-w-md mx-auto w-full bg-white">
+                        <div className="p-4 border-b">
+                            <CategorySelector />
+                            <div className="relative mt-2">
+                                <Search className="absolute left-3 top-3 text-gray-400" size={18} />
+                                <input type="text" placeholder="Ara..." className="w-full bg-gray-100 p-2.5 pl-10 rounded-xl outline-none text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                            </div>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                            {filtered.map(item => (
+                                <div key={item.id} className="p-3 border rounded-xl flex justify-between items-center">
+                                    <div><div className="font-bold">{item.word}</div><div className="text-[10px] text-indigo-500">{item.category}</div></div>
+                                    <div className="text-sm text-gray-600">{item.meaning}</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            const SettingsView = () => (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 max-w-md mx-auto">
+                    <div className="bg-white p-6 rounded-3xl shadow-lg w-full text-center">
+                        <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4"><Database size={24} /></div>
+                        <h2 className="text-xl font-bold mb-2">Ayarlar</h2>
+                        <div className="text-xs text-gray-400 bg-gray-50 p-2 rounded break-all mb-4">{sheetUrl || "Link Yok"}</div>
+                        <button onClick={() => fetchData(sheetUrl)} disabled={loading} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2">
+                            {loading ? <RefreshCw className="animate-spin"/> : <RefreshCw/>} Güncelle
+                        </button>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="h-screen flex flex-col font-sans">
+                    {/* Header */}
+                    <div className="h-14 bg-white border-b flex items-center justify-between px-4 shrink-0 z-50">
+                        <div className="flex items-center gap-2 font-black text-lg text-gray-800"><GraduationCap className="text-indigo-600"/> Vocab<span className="text-indigo-600">Tinder</span></div>
+                        <div className="text-xs font-bold bg-gray-100 px-3 py-1 rounded-full text-gray-500">{allWords.length} Kelime</div>
+                    </div>
+
+                    {/* Content */}
+                    <main className="flex-1 flex overflow-hidden relative">
+                        {activeTab === 'flashcard' && <StackView />}
+                        {activeTab === 'list' && <ListView />}
+                        {activeTab === 'settings' && <SettingsView />}
+                    </main>
+
+                    {/* Tab Bar */}
+                    <nav className="h-16 bg-white border-t flex items-center justify-around shrink-0 z-50 safe-pb">
+                        <button onClick={() => setActiveTab('flashcard')} className={`flex flex-col items-center gap-1 ${activeTab === 'flashcard' ? 'text-indigo-600' : 'text-gray-400'}`}><BookOpen size={22} /><span className="text-[10px] font-bold">Çalış</span></button>
+                        <button onClick={() => setActiveTab('list')} className={`flex flex-col items-center gap-1 ${activeTab === 'list' ? 'text-indigo-600' : 'text-gray-400'}`}><Database size={22} /><span className="text-[10px] font-bold">Liste</span></button>
+                        <button onClick={() => setActiveTab('settings')} className={`flex flex-col items-center gap-1 ${activeTab === 'settings' ? 'text-indigo-600' : 'text-gray-400'}`}><Settings size={22} /><span className="text-[10px] font-bold">Ayarlar</span></button>
+                    </nav>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
